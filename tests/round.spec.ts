@@ -1,0 +1,97 @@
+import { test, expect, type Page } from '@playwright/test'
+import jsQR from 'jsqr'
+import { PNG } from 'pngjs'
+
+async function button(page: Page, name: string) {
+  await page.getByRole('button', { name, exact: true }).click()
+}
+
+async function draw(page: Page, name: string) {
+  await page.getByLabel('Dein Name').fill(name)
+  await button(page, 'Beitreten')
+  await button(page, 'Rolle ziehen')
+  await expect(page.locator('.secret h1')).toBeVisible()
+  const role = await page.locator('.secret h1').innerText()
+  await button(page, 'Gemerkt & verdecken')
+  return role
+}
+
+test('QR join, code join, private draws, spoken sequence and final confirmation', async ({ browser, page }) => {
+  const guest = await browser.newPage({ viewport: { width: 375, height: 812 }, isMobile: true })
+  const second = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true })
+  const clips: string[] = []
+  const errors: string[] = []
+  for (const p of [page, guest, second]) p.on('pageerror', e => errors.push(e.message))
+  page.on('request', req => {
+    if (req.url().includes('/audio/')) clips.push(req.url().split('/').pop()!)
+  })
+  await page.goto('/')
+  await button(page, 'Runde erstellen')
+  await expect(page.locator('.qr')).toBeVisible()
+  const png = PNG.sync.read(await page.locator('.qr').screenshot())
+  const url = jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data
+  expect(url).toBe(page.url())
+  const code = await page.locator('.code').innerText()
+  await guest.goto(url!)
+  const firstRole = await draw(guest, 'Anna')
+  await expect(page.getByText('Anna')).toBeVisible()
+  await expect(page.getByText('Bescherung starten')).toBeDisabled()
+  await guest.reload()
+  await button(guest, 'Rolle ansehen')
+  await expect(guest.locator('.secret h1')).toHaveText(firstRole)
+  await button(guest, 'Wieder verdecken')
+  await second.goto('/')
+  await button(second, 'Runde beitreten')
+  await second.getByLabel('Rundencode').fill(code.toLowerCase())
+  await button(second, 'Weiter')
+  const secondRole = await draw(second, 'Bert')
+  expect(firstRole).not.toBe(secondRole)
+  await expect(page.locator('article')).not.toContainText(firstRole)
+  await expect(page.locator('article')).not.toContainText(secondRole)
+  await button(page, 'Bescherung starten')
+  const called: string[] = []
+  for (let turn = 0; turn < 2; turn++) {
+    await expect(page.getByText('Augen zu!', { exact: true })).toBeVisible()
+    await expect(page.locator('.instruction')).toBeVisible()
+    const role = (await page.locator('.stage h1').innerText()).slice(0, -1)
+    called.push(role)
+    const [active, waiting] = role === firstRole ? [guest, second] : [second, guest]
+    await expect(waiting.locator('.stage h1')).toHaveText(role + ',')
+    await expect(waiting.getByText('Ich bin bereit')).toHaveCount(0)
+    await expect(page.getByText('Ich bin bereit')).toHaveCount(0)
+    await expect(active.getByText('Ich bin bereit')).toBeVisible()
+    // Leave enough time for actual audio playback before simulating the return.
+    await active.waitForTimeout(3600)
+    await button(active, 'Ich bin bereit')
+  }
+  expect(called.sort()).toEqual([firstRole, secondRole].sort())
+  for (const p of [page, guest, second]) await expect(p.locator('.stage h1')).toHaveText('Frohe Weihnachten!')
+  await expect.poll(() => clips.at(-1)).toBe('finished.mp3')
+  expect(clips.filter(file => file.startsWith('role-'))).toHaveLength(2)
+  expect(clips[0]).toBe('intro.mp3')
+  expect(clips[2]).toBe('cover.mp3')
+  expect(errors).toEqual([])
+  await button(page, 'Runde beenden')
+  await page.locator('dialog').getByText('Für alle beenden', { exact: true }).click()
+  await expect(guest.getByText('Diese Runde wurde beendet.')).toBeVisible()
+  await guest.close()
+  await second.close()
+})
+
+test('the host can also participate privately on their device', async ({page}) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto('/')
+  await button(page, 'Runde erstellen')
+  await button(page, 'Auf diesem Gerät mitspielen')
+  const role = await draw(page, 'Mila')
+  await expect(page.locator('.host')).toBeVisible()
+  await expect(page.locator('.host')).not.toContainText(role)
+  await page.reload()
+  await button(page, 'Meine Rolle')
+  await button(page, 'Rolle ansehen')
+  await expect(page.locator('.secret h1')).toHaveText(role)
+  await button(page, 'Wieder verdecken')
+  await button(page, 'Runde beenden')
+  await page.locator('dialog').getByText('Für alle beenden', { exact: true }).click()
+  await expect(page.locator('.hero')).toBeVisible()
+})

@@ -1,0 +1,13 @@
+services:
+  wichtelwolf:
+    image: docker.io/hartlco/wichtelwolf:1.0.0
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      PUBLIC_URL: "${PUBLIC_URL:-}"
+    volumes:
+      - runden:/data
+    restart: unless-stopped
+
+volumes:
+  runden:

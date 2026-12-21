@@ -1,0 +1,151 @@
+import { useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { ArrowLeft, ArrowRight, Check, EyeClosed, Gift, Home, LogOut, Play, QrCode, RotateCcw, Users, X } from 'lucide-react'
+import { Lobby } from './lobby.tsx'
+import { codeLength, instruction, lines, minPlayers, roles, type Round } from './shared.ts'
+import { request, useRound, useWakeLock, type Play as Action } from './session.ts'
+import { useSpeaker } from './audio.ts'
+import { Logo, Modal, Portrait, Snow, Tools } from './ui.tsx'
+import './style.css'
+
+function Landing() {
+  const [join, setJoin] = useState(false)
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    const reset = () => { setBusy(false); setJoin(false) }
+    window.addEventListener('pageshow', reset)
+    return () => window.removeEventListener('pageshow', reset)
+  }, [])
+
+  async function open(create: boolean) {
+    setError('')
+    setBusy(true)
+    try {
+      const room = create ? await request('', {}) : await request('/' + code)
+      location.assign('/runde/' + room.code)
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
+
+  return <>
+    <Tools />
+    <main className="home">
+      <div className="hero">
+        <h1><Logo large /></h1>
+        <p>Das geheime Wichtelspiel für die ganze Familie</p>
+        <div className="actions">
+          <button className="btn red" onClick={() => open(true)} disabled={busy}><Gift />Runde erstellen</button>
+          <button className="btn vanilla" onClick={() => { setError(''); setJoin(true) }} disabled={busy}><QrCode />Runde beitreten</button>
+        </div>
+        <div className="capacity"><Users />{minPlayers}–{roles.length} Personen</div>
+        {error && !join && <p role="alert">{error}</p>}
+      </div>
+    </main>
+    {join && <Modal title="Runde beitreten" close={() => { setJoin(false); setError('') }}>
+      <p>Gib den Code der Runde ein oder scanne den QR-Code mit deiner Handykamera.</p>
+      <form onSubmit={e => { e.preventDefault(); void open(false) }}>
+        <label htmlFor="code">Rundencode</label>
+        <input id="code" className="code-input" autoCapitalize="characters" autoComplete="off" spellCheck="false"
+          placeholder="ABC123" required maxLength={codeLength} value={code}
+          onChange={e => { setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')); setError('') }} />
+        {error && <p className="warning" role="alert">{error}</p>}
+        <button className="btn red" disabled={busy || code.length !== codeLength}>Weiter <ArrowRight /></button>
+      </form>
+    </Modal>}
+  </>
+}
+
+function Stage({ round, busy, play, speaker }: {
+  round: Round; busy: boolean; play: Action; speaker: ReturnType<typeof useSpeaker>
+}) {
+  const { phase, role, placed, total, version } = round
+  const myTurn = role && round.me?.role === role
+  return <article className="paper narrow stage">
+    {phase === 'finished' ? <>
+      <Portrait role="Tannenbaum" />
+      <h1>Frohe Weihnachten!</h1>
+      <p>Alle Geschenke liegen unter dem Baum. Ihr dürft die Augen wieder öffnen!</p>
+      <a className="btn red" href="/"><Home />Zur Startseite</a>
+    </> : <>
+      <div className="kicker">Geschenke unter dem Baum</div>
+      <strong className="progress-num">{placed} von {total}</strong>
+      <progress aria-label="Geschenke unter dem Baum" value={placed} max={total} />
+      {phase === 'cover' ? <>
+        <div className="eyes"><EyeClosed /></div>
+        <h1>Augen zu!</h1>
+        <p>{placed === 0 ? lines.intro : lines.cover}</p>
+      </> : <>
+        <Portrait role={role!} />
+        <h1>{role},</h1>
+        <p className="instruction">{instruction}</p>
+        {myTurn ? <>
+          <p>Setz dich danach wieder hin, bestätige hier und verdecke gleich die Augen.</p>
+          <button className="btn red" disabled={busy} onClick={() => play('place', { version })}><Check />Ich bin bereit</button>
+        </> : <p className="whisper"><EyeClosed />Alle anderen halten die Augen zu.</p>}
+      </>}
+    </>}
+    {round.host && <div className="replay">
+      {speaker.failed && <p className="warning">Die Ansage wurde unterbrochen. Versuche es erneut oder lies sie selbst vor.</p>}
+      <button className={speaker.paused && phase !== 'finished' ? 'btn red' : 'link'} onClick={speaker.activate}>
+        {speaker.paused && phase !== 'finished' ? <><Play />Ansagen fortsetzen</> : <><RotateCcw />Ansage wiederholen</>}
+      </button>
+      {speaker.failed && phase === 'cover' &&
+        <button className="link" disabled={busy} onClick={() => play('advance', { version })}>Selbst vorgelesen, weiter</button>}
+    </div>}
+  </article>
+}
+
+function Session({ code }: { code: string }) {
+  const { round, busy, offline, error, closed, play, clearError } = useRound(code)
+  const [confirm, setConfirm] = useState(false)
+  const speaker = useSpeaker(closed ? undefined : round, play)
+  useWakeLock(!!round && !closed && (round.host || !!round.me) && round.phase !== 'finished')
+  function screen() {
+    if (closed || !round || (!round.host && !round.me && round.phase !== 'lobby')) {
+      const message = closed ? 'Diese Runde wurde beendet.' : !round ? error : 'Diese Runde hat bereits begonnen.'
+      return <article className="paper narrow">
+        <h1>{message || 'Einen Moment …'}</h1>
+        {message && <a className="btn red" href="/"><Home />Zur Startseite</a>}
+      </article>
+    }
+    if (round.phase === 'lobby') return <Lobby round={round} play={play} busy={busy} start={() => {
+      void speaker.activate()
+      void play('start')
+    }} />
+    return <Stage round={round} play={play} busy={busy} speaker={speaker} />
+  }
+
+  return <>
+    <Tools test={round?.phase === 'lobby' && round.host && !closed} left={
+      round?.host && !closed ? <button className="tool" onClick={() => setConfirm(true)}><LogOut />Runde beenden</button> :
+      !round?.me && <a className="tool" href="/"><ArrowLeft />Zurück</a>
+    } />
+    <main className="session">
+      <Logo />
+      {screen()}
+    </main>
+    {confirm && <Modal title="Runde beenden?" close={() => setConfirm(false)}>
+      <p>Die Runde wird für alle beendet. Namen und Rollen werden gelöscht.</p>
+      <button className="btn red" disabled={busy} onClick={async () => {
+        if (await play('end')) location.replace('/')
+        setConfirm(false)
+      }}>Für alle beenden</button>
+      <button className="link" onClick={() => setConfirm(false)}>Abbrechen</button>
+    </Modal>}
+    {round && !closed && (error || offline) &&
+      <button role="alert" className="toast" onClick={clearError}>
+        {error || 'Verbindung unterbrochen. Verbinde erneut …'}{error && <X />}
+      </button>}
+  </>
+}
+
+const code = location.pathname.match(/^\/runde\/([a-z0-9]{6})\/?$/i)?.[1]?.toUpperCase()
+createRoot(document.getElementById('root')!).render(<>
+  <Snow />
+  {code ? <Session code={code} /> : <Landing />}
+</>)
