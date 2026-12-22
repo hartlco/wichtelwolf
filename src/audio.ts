@@ -38,9 +38,10 @@ async function speak(cue: string) {
   if (current === source) current = undefined
 }
 
-export async function soundCheck() {
+export async function playPreview(cue: 'test' | 'guide') {
+  const id = serial
   await enable()
-  await speak('test')
+  if (id === serial) await speak(cue)
 }
 
 export function useSpeaker(round: Round | undefined, play: Play) {

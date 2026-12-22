@@ -1,6 +1,6 @@
 services:
   wichtelwolf:
-    image: docker.io/hartlco/wichtelwolf:1.0.0
+    image: docker.io/hartlco/wichtelwolf:1.1.0
     ports:
       - "${PORT:-3000}:3000"
     environment:

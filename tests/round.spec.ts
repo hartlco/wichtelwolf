@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import jsQR from 'jsqr'
 import { PNG } from 'pngjs'
+import { closeInstruction, roles, type Role } from '../src/shared.ts'
 
 async function button(page: Page, name: string) {
   await page.getByRole('button', { name, exact: true }).click()
@@ -17,6 +18,7 @@ async function draw(page: Page, name: string) {
 }
 
 test('QR join, code join, private draws, spoken sequence and final confirmation', async ({ browser, page }) => {
+  test.setTimeout(105000)
   const guest = await browser.newPage({ viewport: { width: 375, height: 812 }, isMobile: true })
   const second = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true })
   const clips: string[] = []
@@ -49,12 +51,15 @@ test('QR join, code join, private draws, spoken sequence and final confirmation'
   await expect(page.locator('article')).not.toContainText(firstRole)
   await expect(page.locator('article')).not.toContainText(secondRole)
   await button(page, 'Bescherung starten')
+  await expect(page.locator('.intro')).toContainText('Ich bin bereit')
+  await expect.poll(() => clips[0]).toBe('intro.mp3')
   const called: string[] = []
   for (let turn = 0; turn < 2; turn++) {
-    await expect(page.getByText('Augen zu!', { exact: true })).toBeVisible()
-    await expect(page.locator('.instruction')).toBeVisible()
-    const role = (await page.locator('.stage h1').innerText()).slice(0, -1)
+    await expect(page.locator('.stage .portrait')).toBeVisible({ timeout: turn === 0 ? 45000 : 13000 })
+    const role = (await page.locator('.stage h1').innerText()).slice(0, -1) as Role
     called.push(role)
+    const index = roles.indexOf(role)
+    await expect.poll(() => clips.at(-1)).toBe('role-' + index + '.mp3')
     const [active, waiting] = role === firstRole ? [guest, second] : [second, guest]
     await expect(waiting.locator('.stage h1')).toHaveText(role + ',')
     await expect(waiting.getByText('Ich bin bereit')).toHaveCount(0)
@@ -63,19 +68,35 @@ test('QR join, code join, private draws, spoken sequence and final confirmation'
     // Leave enough time for actual audio playback before simulating the return.
     await active.waitForTimeout(3600)
     await button(active, 'Ich bin bereit')
+    await expect.poll(() => clips.at(-1)).toBe('cover-' + index + '.mp3')
+    for (const p of [page, guest, second]) {
+      await expect(p.locator('.stage .instruction')).toHaveText(closeInstruction)
+      await expect(p.locator('.stage h1')).toHaveText(role + ',')
+      await expect(p.getByText('Ich bin bereit', { exact: true })).toHaveCount(0)
+    }
   }
   expect(called.sort()).toEqual([firstRole, secondRole].sort())
   for (const p of [page, guest, second]) await expect(p.locator('.stage h1')).toHaveText('Frohe Weihnachten!')
   await expect.poll(() => clips.at(-1)).toBe('finished.mp3')
-  expect(clips.filter(file => file.startsWith('role-'))).toHaveLength(2)
-  expect(clips[0]).toBe('intro.mp3')
-  expect(clips[2]).toBe('cover.mp3')
+  expect(clips).toHaveLength(6)
   expect(errors).toEqual([])
   await button(page, 'Runde beenden')
   await page.locator('dialog').getByText('Für alle beenden', { exact: true }).click()
   await expect(guest.getByText('Diese Runde wurde beendet.')).toBeVisible()
   await guest.close()
   await second.close()
+})
+
+test('the spoken guide can be played and stopped before the round', async ({page}) => {
+  await page.goto('/')
+  await button(page, 'So geht’s')
+  const guide = page.waitForResponse('**/audio/guide.mp3')
+  await button(page, 'Anleitung vorlesen')
+  expect((await guide).ok()).toBe(true)
+  await button(page, 'Vorlesen stoppen')
+  await expect(page.getByText('Anleitung vorlesen')).toBeVisible()
+  await button(page, 'Alles klar')
+  await expect(page.locator('dialog')).toHaveCount(0)
 })
 
 test('the host can also participate privately on their device', async ({page}) => {

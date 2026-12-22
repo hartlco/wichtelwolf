@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowLeft, ArrowRight, Check, EyeClosed, Gift, Home, LogOut, Play, QrCode, RotateCcw, Users, X } from 'lucide-react'
 import { Lobby } from './lobby.tsx'
-import { codeLength, instruction, lines, minPlayers, roles, type Round } from './shared.ts'
+import { closeInstruction, codeLength, instruction, lines, minPlayers, roles, type Round } from './shared.ts'
 import { request, useRound, useWakeLock, type Play as Action } from './session.ts'
 import { useSpeaker } from './audio.ts'
 import { Logo, Modal, Portrait, Snow, Tools } from './ui.tsx'
@@ -63,7 +63,7 @@ function Landing() {
 function Stage({ round, busy, play, speaker }: {
   round: Round; busy: boolean; play: Action; speaker: ReturnType<typeof useSpeaker>
 }) {
-  const { phase, role, placed, total, version } = round
+  const { phase, role, previousRole, placed, total, version } = round
   const myTurn = role && round.me?.role === role
   return <article className="paper narrow stage">
     {phase === 'finished' ? <>
@@ -71,20 +71,23 @@ function Stage({ round, busy, play, speaker }: {
       <h1>Frohe Weihnachten!</h1>
       <p>Alle Geschenke liegen unter dem Baum. Ihr dürft die Augen wieder öffnen!</p>
       <a className="btn red" href="/"><Home />Zur Startseite</a>
+    </> : phase === 'cover' && placed === 0 ? <>
+      <h1>So läuft die Bescherung</h1>
+      <div className="intro">{lines.intro.split('\n').map(text => <p key={text}>{text}</p>)}</div>
     </> : <>
       <div className="kicker">Geschenke unter dem Baum</div>
       <strong className="progress-num">{placed} von {total}</strong>
       <progress aria-label="Geschenke unter dem Baum" value={placed} max={total} />
       {phase === 'cover' ? <>
         <div className="eyes"><EyeClosed /></div>
-        <h1>Augen zu!</h1>
-        <p>{placed === 0 ? lines.intro : lines.cover}</p>
+        <h1>{previousRole},</h1>
+        <p className="instruction">{closeInstruction}</p>
       </> : <>
         <Portrait role={role!} />
         <h1>{role},</h1>
         <p className="instruction">{instruction}</p>
         {myTurn ? <>
-          <p>Setz dich danach wieder hin, bestätige hier und verdecke gleich die Augen.</p>
+          <p>Setz dich danach wieder hin, bestätige hier und warte auf meine Ansage.</p>
           <button className="btn red" disabled={busy} onClick={() => play('place', { version })}><Check />Ich bin bereit</button>
         </> : <p className="whisper"><EyeClosed />Alle anderen halten die Augen zu.</p>}
       </>}

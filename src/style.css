@@ -309,6 +309,8 @@ progress::-webkit-progress-bar { background-color: #ebdfc8 }
 progress::-webkit-progress-value { background: var(--pine); border-radius: 20px }
 progress::-moz-progress-bar { background: var(--pine) }
 .stage .kicker { margin-bottom: 2px }
+.stage .intro p { font-size: 16px; line-height: 1.4; text-align: left }
+.stage .intro p:last-child { color: var(--ink); font-weight: 850; text-align: center }
 .progress-num { display: block; font-size: 20px; margin-bottom: 9px }
 .eyes { margin: 28px auto 16px; border-radius: 50%; display: grid; place-items: center; background: #14324f; color: #ffdf97 }
 .eyes svg { width: 40px; height: 40px }

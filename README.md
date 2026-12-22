@@ -19,21 +19,22 @@ Alternativ geht es direkt mit Docker. Die erste Zahl bei `-p` ist der frei wähl
 
 ```sh
 docker run -d --name wichtelwolf --restart unless-stopped \
-  -p 8080:3000 -v wichtelwolf-data:/data hartlco/wichtelwolf:1.0.0
+  -p 8080:3000 -v wichtelwolf-data:/data hartlco/wichtelwolf:1.1.0
 ```
 
-Das Image ist als `1.0.0` und `latest` verfügbar. Die Release-Datei verwendet die feste Versionsnummer. Zum Aktualisieren im selben Ordner die neue Compose-Datei herunterladen und `docker compose up -d --pull always --wait` ausführen. Die Wichtelrunden bleiben im Volume erhalten.
+Das Image ist als `1.1.0` und `latest` verfügbar. Die Release-Datei verwendet die feste Versionsnummer. Zum Aktualisieren im selben Ordner die neue Compose-Datei herunterladen und `docker compose up -d --pull always --wait` ausführen. Die Wichtelrunden bleiben im Volume erhalten.
 
 ## Spielen
 
 1. Öffnet die Seite über die LAN-Adresse des Rechners, etwa `http://192.168.1.42:3000`. Wenn ihr sie über `localhost` öffnet, zeigt der QR-Code ohne weitere Einstellung auf das jeweilige Handy selbst.
-2. Prüft über das Lautsprechersymbol, ob alle die Stimme hören. Tippt auf **Runde erstellen**.
+2. Prüft über das Lautsprechersymbol, ob alle die Stimme hören. Unter **So geht’s → Anleitung vorlesen** könnt ihr euch auf der Startseite oder bei der Spielleitung die Vorbereitung und die Spielregeln anhören. Tippt auf **Runde erstellen**.
 3. Alle scannen den QR-Code mit der Handykamera, auch die Spielleitung. Alternativ gebt auf der Startseite unter **Runde beitreten** den sechsstelligen Code ein. Wer nur ein Gerät für Spielleitung und eigene Rolle hat, wählt **Auf diesem Gerät mitspielen**. Zeigt dann die eigene Karte niemandem.
 4. Namen eingeben, Rolle ziehen und mit **Gemerkt & verdecken** bestätigen. Jede Person benutzt einen eigenen Browser auf ihrem Handy und bleibt darin angemeldet.
-5. Sind alle da und bereit, tippt die Spielleitung auf **Bescherung starten**. Lasst die gemeinsame Seite im Vordergrund und den Lautsprecher an. Bei Bedarf die automatische Bildschirmsperre für die Runde ausschalten.
-6. Alle verdecken die Augen. Nur die aufgerufene Rolle darf aufstehen und ihr Geschenk mit Empfängerschild ablegen. Zurück am Platz tippt diese Person auf **Ich bin bereit** und verdeckt sofort wieder die Augen. Nach der nächsten Ansage bleiben noch drei Sekunden Zeit, bis es weitergeht.
+5. Sind alle bereit, tippt die Spielleitung auf **Bescherung starten**. Wichtelwolf erklärt euch automatisch den Ablauf und bittet euch am Ende der Einführung, die Augen zu schließen. Lasst die gemeinsame Seite im Vordergrund und den Lautsprecher an. Bei Bedarf die automatische Bildschirmsperre für die Runde ausschalten.
+6. Nur die aufgerufene Rolle darf die Augen öffnen und ihr Geschenk unter den Baum legen. Zurück am Platz tippt diese Person auf **Ich bin bereit**. Wichtelwolf spricht sie direkt an, zum Beispiel mit „Schneemann, schließe nun wieder deine Augen.“ Alle anderen halten die Augen geschlossen.
+7. Nach jeder solchen Ansage wartet Wichtelwolf drei Sekunden. Dann ruft er die nächste Rolle auf oder sagt euch nach dem letzten Geschenk, dass alle die Augen wieder öffnen dürfen.
 
-Die gemeinsame Seite liest ausschließlich Rollen vor. Nach einem Neuladen dort **Ansagen fortsetzen** antippen. Auf den Handys genügt es, die Runde mit demselben Browser und derselben Adresse erneut zu öffnen. Ein falscher Eintrag lässt sich vor dem Start über das × neben dem Namen entfernen.
+Wichtelwolf ruft nur Rollen auf und nennt keine Namen. Nach einem Neuladen auf der gemeinsamen Seite **Ansagen fortsetzen** antippen. Auf den Handys genügt es, die Runde mit demselben Browser und derselben Adresse erneut zu öffnen. Ein falscher Eintrag lässt sich vor dem Start über das × neben dem Namen entfernen.
 
 ## Konfiguration
 

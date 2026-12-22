@@ -48,6 +48,7 @@ export function view(game: Game, token: string): Round {
     total: players.length,
     ready: players.filter(p => p.ready).length,
     role: member && phase === 'turn' ? game.order[placed] : undefined,
+    previousRole: member && phase === 'cover' && placed > 0 ? game.order[placed - 1] : undefined,
     me: me && { name: me.name, role: me.role, ready: me.ready },
     players: host && phase === 'lobby'
       ? players.map(({ id, name, ready }) => ({ id, name, ready }))
@@ -111,7 +112,7 @@ export function act(game: Game, token: string, action: string, data: Record<stri
     }
     case 'advance':
       requireState(phase === 'cover' && data.version === game.version)
-      requireState(Date.now() - game.since >= coverPause, 'Bitte wartet, bis alle die Augen verdeckt haben.')
+      requireState(Date.now() - game.since >= coverPause, 'Bitte wartet noch einen Moment.')
       enter(game, game.placed === players.length ? 'finished' : 'turn')
       break
     case 'place':

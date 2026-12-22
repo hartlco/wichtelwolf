@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { BookOpen, Check, EyeClosed, Gift, QrCode, Sparkles, Volume2, X } from 'lucide-react'
-import { roles, type Role } from './shared.ts'
-import { silence, soundCheck } from './audio.ts'
+import { BookOpen, Check, EyeClosed, Gift, QrCode, Sparkles, Square, Volume2, X } from 'lucide-react'
+import { guide, roles, type Role } from './shared.ts'
+import { playPreview, silence } from './audio.ts'
 
 // The painted rows on the second sheet are uneven.
 const portraits = [
@@ -46,38 +46,43 @@ export function Modal({ title, children, close }: { title: string; children: Rea
   </dialog>
 }
 
-const steps = [
-  [Gift, 'Geschenke vorbereiten', 'Befestigt am eingepackten Geschenk nur den Namen der Person, die es bekommt.'],
-  [QrCode, 'Gemeinsam beitreten', 'Erstellt eine Runde auf einem Gerät mit Lautsprecher. Alle scannen den QR-Code mit ihrem Handy – auch die Spielleitung.'],
-  [Sparkles, 'Geheime Rolle ziehen', 'Gebt euren Namen ein und zieht eure Rolle. Merkt sie euch und verdeckt die Karte. Wenn alle bereit sind, startet die Spielleitung.'],
-  [EyeClosed, 'Augen zu und lauschen', 'Öffne die Augen nur, wenn du deine Rolle hörst. Leg dein Geschenk unter den Baum und setz dich wieder hin.'],
-  [Check, 'Leise bestätigen', 'Tippe auf „Ich bin bereit“ und verdecke wieder die Augen. Erst nach der letzten Ansage dürfen alle nachsehen.'],
-] as const
+const stepIcons = [Gift, QrCode, Sparkles, EyeClosed, Check]
 
 export function Tools({ test = true, left }: { test?: boolean; left?: ReactNode }) {
   const [help, setHelp] = useState(false)
-  const [playing, setPlaying] = useState(false)
-  const [failed, setFailed] = useState(false)
-  async function toggle() {
-    if (playing) return silence()
-    setPlaying(true)
-    setFailed(false)
-    try { await soundCheck() } catch { setFailed(true) }
-    finally { setPlaying(false) }
+  const [playing, setPlaying] = useState<'test' | 'guide'>()
+  const [failed, setFailed] = useState<'test' | 'guide'>()
+  async function toggle(cue: 'test' | 'guide') {
+    if (playing === cue) return silence()
+    setPlaying(cue)
+    setFailed(undefined)
+    try { await playPreview(cue) } catch { setFailed(cue) }
+    finally { setPlaying(active => active === cue ? undefined : active) }
+  }
+  function closeHelp() {
+    if (playing === 'guide') silence()
+    setHelp(false)
   }
   return <header className="tools">
     {left}
     <div className="tools-right">
-      {test && <button className={'tool sound' + (playing ? ' playing' : '')} onClick={toggle}
+      {test && <button className={'tool sound' + (playing ? ' playing' : '')} onClick={() => toggle('test')}
         title={playing ? 'Tontest beenden' : 'Ton testen'} aria-label={playing ? 'Tontest beenden' : 'Ton testen'}><Volume2 /></button>}
       <button className="tool" onClick={() => setHelp(true)}><BookOpen />So geht’s</button>
     </div>
-    {failed && <button className="toast" onClick={() => setFailed(false)}>Tontest fehlgeschlagen. Prüfe deinen Browser. <X /></button>}
-    {help && <Modal title="So geht’s" close={() => setHelp(false)}>
-      <ol className="steps">{steps.map(([Icon, title, text]) => <li key={title}>
-        <span className="step-icon"><Icon /></span><div><strong>{title}</strong><p>{text}</p></div>
-      </li>)}</ol>
-      <button className="btn red" onClick={() => setHelp(false)}>Alles klar</button>
+    {failed === 'test' && <button className="toast" onClick={() => setFailed(undefined)}>Tontest fehlgeschlagen. Prüfe deinen Browser. <X /></button>}
+    {help && <Modal title="So geht’s" close={closeHelp}>
+      {test && <button className="link" onClick={() => toggle('guide')}>
+        {playing === 'guide' ? <><Square />Vorlesen stoppen</> : <><Volume2 />Anleitung vorlesen</>}
+      </button>}
+      {failed === 'guide' && <p className="warning" role="alert">Die Anleitung konnte nicht abgespielt werden.</p>}
+      <ol className="steps">{guide.map(([title, text], i) => {
+        const Icon = stepIcons[i]
+        return <li key={title}>
+          <span className="step-icon"><Icon /></span><div><strong>{title}</strong><p>{text}</p></div>
+        </li>
+      })}</ol>
+      <button className="btn red" onClick={closeHelp}>Alles klar</button>
     </Modal>}
   </header>
 }

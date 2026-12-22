@@ -18,7 +18,10 @@ test('the last player draws the last unique role, with no redraw or extra seat',
   assert.equal(new Set(game.players.map(p => p.role)).size, roles.length)
   assert.throws(() => join(game, 'Zuviel'), GameError)
   assert.throws(() => act(game, game.players[0].token, 'draw', {}), GameError)
-  for (const i of roles.keys()) assert.ok(existsSync('public/audio/role-' + i + '.mp3'))
+  for (const i of roles.keys()) {
+    assert.ok(existsSync('public/audio/role-' + i + '.mp3'))
+    assert.ok(existsSync('public/audio/cover-' + i + '.mp3'))
+  }
 })
 
 test('personal snapshots redact roles, tokens and queue even from the host', () => {
@@ -38,6 +41,7 @@ test('personal snapshots redact roles, tokens and queue even from the host', () 
   assert.equal('order' in snapshot, false)
   assert.equal(snapshot.players, undefined)
   assert.equal(snapshot.role, undefined)
+  assert.equal(snapshot.previousRole, undefined)
 })
 
 test('invalid names, duplicate joins, premature start and unauthorized actions are rejected', () => {
@@ -65,7 +69,7 @@ test('invalid names, duplicate joins, premature start and unauthorized actions a
 
 test('every turn needs a cover pause and exactly one matching confirmation', () => {
   const game = newGame(host)
-  for (const name of ['Lea', 'Leo', 'Liv', 'Lara']) join(game, name)
+  for (const i of roles.keys()) join(game, 'Wichtel ' + i)
   act(game, host, 'start', {})
   assert.equal(cueFor(view(game, host)), 'intro')
   for (let n = 0; n <= game.players.length; n++) {
@@ -80,6 +84,7 @@ test('every turn needs a cover pause and exactly one matching confirmation', () 
     const state = view(game, host)
     assert.equal(state.phase, 'turn')
     assert.equal(view(game, '').role, undefined)
+    assert.equal(state.previousRole, undefined)
     assert.equal(state.placed, n)
     assert.ok(state.role)
     assert.equal(cueFor(state), 'role-' + roles.indexOf(state.role))
@@ -88,10 +93,15 @@ test('every turn needs a cover pause and exactly one matching confirmation', () 
     const active = game.players.find(p => p.role === state.role)!
     act(game, active.token, 'place', { version: state.version })
     assert.throws(() => act(game, active.token, 'place', { version: state.version }), GameError)
-    assert.equal(cueFor(view(game, host)), 'cover')
+    const cover = view(game, host)
+    assert.equal(cover.previousRole, state.role)
+    assert.equal(view(game, active.token).previousRole, state.role)
+    assert.equal(view(game, '').previousRole, undefined)
+    assert.equal(cueFor(cover), 'cover-' + roles.indexOf(state.role))
   }
   assert.equal(game.phase, 'finished')
-  assert.equal(game.placed, 4)
-  assert.equal(new Set(game.order).size, 4)
+  assert.equal(game.placed, roles.length)
+  assert.equal(new Set(game.order).size, roles.length)
+  assert.equal(view(game, host).previousRole, undefined)
   assert.equal(cueFor(view(game, host)), 'finished')
 })
