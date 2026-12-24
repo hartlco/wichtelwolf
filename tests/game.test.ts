@@ -21,6 +21,7 @@ test('the last player draws the last unique role, with no redraw or extra seat',
   for (const i of roles.keys()) {
     assert.ok(existsSync('public/audio/role-' + i + '.mp3'))
     assert.ok(existsSync('public/audio/cover-' + i + '.mp3'))
+    assert.ok(existsSync('public/audio/open-' + i + '.mp3'))
   }
 })
 
@@ -55,7 +56,7 @@ test('invalid names, duplicate joins, premature start and unauthorized actions a
   assert.throws(() => act(game, host, 'remember', {}), GameError)
   act(game, host, 'draw', {})
   assert.throws(() => act(game, host, 'start', {}), GameError)
-  for (const action of ['start', 'remove', 'advance', 'end']) {
+  for (const action of ['start', 'remove', 'advance', 'next', 'end']) {
     assert.throws(() => act(game, token, action, {}), /Spielleitung/)
   }
   act(game, host, 'remove', { id: game.players[0].id })
@@ -75,6 +76,8 @@ test('every turn needs a cover pause and exactly one matching confirmation', () 
   for (let n = 0; n <= game.players.length; n++) {
     const version = game.version
     assert.equal(game.phase, 'cover')
+    assert.equal(view(game, host).reveal, undefined)
+    assert.throws(() => act(game, host, 'next', { version }), GameError)
     assert.equal(view(game, host).role, undefined)
     assert.throws(() => act(game, host, 'advance', { version }), GameError)
     game.since -= coverPause
@@ -83,6 +86,7 @@ test('every turn needs a cover pause and exactly one matching confirmation', () 
     if (n === game.players.length) break
     const state = view(game, host)
     assert.equal(state.phase, 'turn')
+    assert.equal(state.reveal, undefined)
     assert.equal(view(game, '').role, undefined)
     assert.equal(state.previousRole, undefined)
     assert.equal(state.placed, n)
@@ -99,9 +103,51 @@ test('every turn needs a cover pause and exactly one matching confirmation', () 
     assert.equal(view(game, '').previousRole, undefined)
     assert.equal(cueFor(cover), 'cover-' + roles.indexOf(state.role))
   }
-  assert.equal(game.phase, 'finished')
+  assert.equal(game.phase, 'gather')
   assert.equal(game.placed, roles.length)
   assert.equal(new Set(game.order).size, roles.length)
   assert.equal(view(game, host).previousRole, undefined)
+  assert.equal(view(game, host).reveal, undefined)
+  assert.equal(cueFor(view(game, host)), 'gather')
+  assert.throws(() => act(game, host, 'advance', { version: game.version }), GameError)
+})
+
+test('only the host steps through the freshly drawn queue, revealing one name per role', () => {
+  const game = newGame(host)
+  for (let i = 0; i < 6; i++) join(game, 'Wichtel ' + i)
+  const placement = game.players.map(p => p.role!)
+  game.order = placement
+  game.placed = placement.length
+  game.phase = 'gather'
+  const seen = new Set()
+  for (let n = 1; n <= game.players.length; n++) {
+    const version = game.version
+    for (const p of game.players) assert.throws(() => act(game, p.token, 'next', { version }), /Spielleitung/)
+    act(game, host, 'next', { version })
+    assert.notEqual(game.order, placement)
+    assert.throws(() => act(game, host, 'next', { version }), GameError)
+    const state = view(game, host)
+    assert.equal(state.phase, 'unwrap')
+    assert.equal('order' in state, false)
+    assert.equal(state.players, undefined)
+    assert.equal(state.previousRole, undefined)
+    assert.equal(view(game, '').reveal, undefined)
+    assert.equal(cueFor(view(game, '')), null)
+    const reveal = state.reveal!
+    assert.equal(reveal.number, n)
+    assert.equal(reveal.name, game.players.find(p => p.role === reveal.role)!.name)
+    assert.equal(cueFor(state), 'open-' + roles.indexOf(reveal.role))
+    for (const p of game.players) {
+      assert.deepEqual(view(game, p.token).reveal, reveal)
+      assert.throws(() => act(game, p.token, 'place', { version: game.version }), GameError)
+    }
+    assert.deepEqual(view(JSON.parse(JSON.stringify(game)), host), state)
+    seen.add(reveal.role)
+  }
+  assert.deepEqual(seen, new Set(placement))
+  act(game, host, 'next', { version: game.version })
+  assert.equal(game.phase, 'finished')
+  assert.equal(view(game, host).reveal, undefined)
   assert.equal(cueFor(view(game, host)), 'finished')
+  assert.throws(() => act(game, host, 'next', { version: game.version }), GameError)
 })

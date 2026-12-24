@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowLeft, ArrowRight, Check, EyeClosed, Gift, Home, LogOut, Play, QrCode, RotateCcw, Users, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, EyeClosed, Gift, Home, LogOut, Music, Play, QrCode, RotateCcw, Users, X } from 'lucide-react'
 import { Lobby } from './lobby.tsx'
-import { closeInstruction, codeLength, instruction, lines, minPlayers, roles, type Round } from './shared.ts'
+import { closeInstruction, codeLength, instruction, lines, minPlayers, openInstruction, roles, type Round } from './shared.ts'
 import { request, useRound, useWakeLock, type Play as Action } from './session.ts'
 import { useSpeaker } from './audio.ts'
 import { Logo, Modal, Portrait, Snow, Tools } from './ui.tsx'
@@ -63,14 +63,30 @@ function Landing() {
 function Stage({ round, busy, play, speaker }: {
   round: Round; busy: boolean; play: Action; speaker: ReturnType<typeof useSpeaker>
 }) {
-  const { phase, role, previousRole, placed, total, version } = round
+  const { phase, role, previousRole, placed, total, version, reveal } = round
   const myTurn = role && round.me?.role === role
   return <article className="paper narrow stage">
     {phase === 'finished' ? <>
       <Portrait role="Tannenbaum" />
       <h1>Frohe Weihnachten!</h1>
-      <p>Alle Geschenke liegen unter dem Baum. Ihr dürft die Augen wieder öffnen!</p>
+      <p>Alle Geschenke sind ausgepackt.</p>
       <a className="btn red" href="/"><Home />Zur Startseite</a>
+    </> : phase === 'gather' ? <>
+      <div className="seal"><Gift /></div>
+      <h1>Augen auf!</h1>
+      {lines.gather.split('\n').map(text => <p key={text}>{text}</p>)}
+      {round.host && <button className="btn red" disabled={busy || speaker.speaking} onClick={speaker.next}><Play />Auspacken starten</button>}
+    </> : reveal ? <>
+      <div className="kicker">Gemeinsam auspacken</div>
+      <strong className="progress-num">Paket {reveal.number} von {total}</strong>
+      <progress aria-label="Aktuelles Paket" value={reveal.number} max={total} />
+      <div key={reveal.role} aria-live="polite">
+        <Portrait role={reveal.role} />
+        <h1>{reveal.role},</h1>
+        <p className="instruction">{openInstruction}</p>
+        <p className="reveal-name"><Gift /><strong>{reveal.name}</strong></p>
+      </div>
+      {round.host && <button className="btn red" disabled={busy || speaker.speaking} onClick={speaker.next}>Weiter <ArrowRight /></button>}
     </> : phase === 'cover' && placed === 0 ? <>
       <h1>So läuft die Bescherung</h1>
       <div className="intro">{lines.intro.split('\n').map(text => <p key={text}>{text}</p>)}</div>
@@ -93,6 +109,12 @@ function Stage({ round, busy, play, speaker }: {
       </>}
     </>}
     {round.host && <div className="replay">
+      {(phase === 'cover' || phase === 'turn') && (speaker.musicFailed
+        ? <p className="warning">Die Weihnachtsmusik konnte nicht geladen werden.</p>
+        : <label className="music"><Music />Weihnachtsmusik
+          <input type="range" min="0" max="100" step="5" value={speaker.volume} aria-valuetext={speaker.volume + ' %'}
+            onChange={event => speaker.setVolume(event.target.valueAsNumber)} />
+        </label>)}
       {speaker.failed && <p className="warning">Die Ansage wurde unterbrochen. Versuche es erneut oder lies sie selbst vor.</p>}
       <button className={speaker.paused && phase !== 'finished' ? 'btn red' : 'link'} onClick={speaker.activate}>
         {speaker.paused && phase !== 'finished' ? <><Play />Ansagen fortsetzen</> : <><RotateCcw />Ansage wiederholen</>}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { BookOpen, Check, EyeClosed, Gift, QrCode, Sparkles, Square, Volume2, X } from 'lucide-react'
+import { BookOpen, Check, EyeClosed, Gift, PartyPopper, QrCode, Sparkles, Square, Volume2, X } from 'lucide-react'
 import { guide, roles, type Role } from './shared.ts'
 import { playPreview, silence } from './audio.ts'
 
@@ -46,7 +46,7 @@ export function Modal({ title, children, close }: { title: string; children: Rea
   </dialog>
 }
 
-const stepIcons = [Gift, QrCode, Sparkles, EyeClosed, Check]
+const stepIcons = [Gift, QrCode, Sparkles, EyeClosed, Check, PartyPopper]
 
 export function Tools({ test = true, left }: { test?: boolean; left?: ReactNode }) {
   const [help, setHelp] = useState(false)

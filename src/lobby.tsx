@@ -93,7 +93,7 @@ function Register({ round, busy, play }: Props) {
   return <article className="paper narrow">
     <div className="kicker">Runde {round.code}</div>
     <h1>Wie heißt du?</h1>
-    <p>Mit deinem Namen sieht die Runde, dass du dabei bist. Deine Rolle bleibt geheim.</p>
+    <p>Die Runde sieht deinen Namen. Deine Rolle bleibt bis zum Auspacken geheim.</p>
     <form onSubmit={e => { e.preventDefault(); void play('join', { name }) }}>
       <label htmlFor="name">Dein Name</label>
       <input id="name" name="name" autoComplete="given-name" placeholder="z. B. Anna" required value={name}

@@ -316,7 +316,12 @@ progress::-moz-progress-bar { background: var(--pine) }
 .eyes svg { width: 40px; height: 40px }
 .stage .instruction { color: var(--ink); margin-top: 4px; font-size: 19px; font-weight: 800 }
 .stage .whisper { display: flex; justify-content: center; align-items: center; font-size: 15px; gap: 8px; margin-top: 20px }
+.stage .reveal-name { display: inline-flex; align-items: center; gap: 9px; background: #d7eddf; color: var(--pine); border-radius: 22px; padding: 6px 18px; font-size: 21px; max-width: 100%; margin-top: 18px }
+.reveal-name strong { min-width: 0 }
+.reveal-name svg, .music svg { flex-shrink: 0 }
 .replay { margin-top: 15px; border-top: 1px solid #e8d9bc }
+.music { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: var(--pine); font-size: 14px; white-space: nowrap }
+.music input { flex: 1; height: 36px; margin-left: 6px; padding: 0; border: 0; background: transparent; accent-color: var(--pine); cursor: pointer }
 .replay .link { margin-top: 8px }
 .replay .btn { margin-top: 15px }
 
@@ -398,6 +403,10 @@ progress::-moz-progress-bar { background: var(--pine) }
   .logo.large { max-width: 65svh; min-width: 0 }
   .capacity { margin-top: 21px }
   .session .logo { width: 145px }
+}
+@media (max-height: 860px) and (max-width: 760px) {
+  .session:has(.stage .music) { padding-bottom: 24px }
+  .stage:has(.music) .portrait { width: min(110px, 16svh); margin: 12px auto }
 }
 @media (max-height: 765px) and (max-width: 760px) {
   .session:has(.stage) { padding-bottom: 24px; padding-top: max(72px, calc(env(safe-area-inset-top) + 52px)) }
